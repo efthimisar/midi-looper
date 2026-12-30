@@ -4,6 +4,8 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
 jobs:
   build:
     strategy:
@@ -49,3 +51,19 @@ jobs:
         with:
           name: MidiLooper-${{ runner.os }}
           path: MidiLooper-*.zip
+      - name: Release
+        if: github.ref == 'refs/heads/v2-layers'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" --target "$GITHUB_SHA" MidiLooper-macOS.zip \
+            --title "MIDI Looper build ${{ github.run_number }}" \
+            --notes "VST3 and AU, Intel and Apple Silicon. Commit ${{ github.sha }}"
+      - name: Keep only the latest 3 releases
+        if: github.ref == 'refs/heads/v2-layers'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | tail -n +4 | while read -r tag; do
+            gh release delete "$tag" --yes --cleanup-tag
+          done
